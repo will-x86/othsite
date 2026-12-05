@@ -10,7 +10,13 @@ let is_md_file file_name =
 
 let file_to_html file =
   let content = In_channel.with_open_bin file In_channel.input_all in
-  if is_md_file file then Omd.to_html (Omd.of_string content) else content
+  if is_md_file file then
+    let doc = Omd.of_string content in
+    let toc = Omd.toc doc in
+    let doc = toc @ doc in
+    Omd.to_html doc
+  else content
+(*if is_md_file file then Omd.to_html (Omd.of_string content) else content*)
 
 let create_newdir path perm =
   if not (Sys.file_exists path) then Sys.mkdir path perm

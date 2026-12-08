@@ -8,13 +8,26 @@ let is_md_file file_name =
   let ext = Filename.extension file_name in
   Array.exists (fun x -> x = ext) md_ext
 
-let file_to_html file =
+let file_to_html ~stylesheet_href file =
   let content = In_channel.with_open_bin file In_channel.input_all in
   if is_md_file file then
     let doc = Omd.of_string content in
-    let toc = Omd.toc doc in
-    let doc = toc @ doc in
-    Omd.to_html doc
+    let body = Omd.to_html (Omd.toc doc @ doc) in
+    Printf.sprintf
+      {|<!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <link rel="stylesheet" href="%s">
+    </head>
+    <body>
+    %s
+    </body>
+    </html>
+    |}
+      stylesheet_href body
+    (*let toc = Omd.toc doc in
+    let doc = toc @ doc in*)
   else content
 (*if is_md_file file then Omd.to_html (Omd.of_string content) else content*)
 
@@ -26,7 +39,7 @@ let md_to_html_ext in_path =
     Filename.remove_extension in_path ^ ".html"
   else in_path
 
-let rec walk_dir in_dir out_dir =
+let rec walk_dir ~stylesheet_href in_dir out_dir =
   let () = create_newdir out_dir 0o777 in
   if Sys.file_exists in_dir && Sys.is_directory in_dir then (
     let file_array = Sys.readdir in_dir in
@@ -35,10 +48,11 @@ let rec walk_dir in_dir out_dir =
       (fun filename ->
         let file_path = in_dir ^ "/" ^ filename in
         if Sys.is_directory file_path then
-          walk_dir file_path (out_dir ^ "/" ^ filename)
+          walk_dir ~stylesheet_href:("../" ^ stylesheet_href) file_path
+            (out_dir ^ "/" ^ filename)
         else (
           Printf.printf "  %s\n" filename;
-          let content = file_to_html file_path in
+          let content = file_to_html ~stylesheet_href file_path in
           let out_path = out_dir ^ "/" ^ filename in
           let out_html = md_to_html_ext out_path in
           Out_channel.with_open_bin out_html (fun oc ->
@@ -46,4 +60,4 @@ let rec walk_dir in_dir out_dir =
       file_array)
   else Printf.printf "%s does not exist or is not a directory.\n" in_dir
 
-let () = walk_dir "md" "out"
+let () = walk_dir ~stylesheet_href:"styles.css" "md" "out"
